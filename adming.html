@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASTROAPI | Admin Portal & Supabase Control</title>
+
+  <!-- Google Fonts: Space Grotesk & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+          },
+          colors: {
+            space: { 950: '#050814', 900: '#0b1026', 800: '#121936' },
+            neon: { cyan: '#38bdf8', purple: '#a855f7', emerald: '#10b981' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body { background-color: #050814; color: #f1f5f9; overflow-x: hidden; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #050814; }
+    ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #38bdf8, #a855f7); border-radius: 9999px; }
+
+    .nebula-bg {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.10), transparent 38%),
+        radial-gradient(circle at 88% 22%, rgba(168, 85, 247, 0.12), transparent 40%),
+        radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.06), transparent 45%);
+    }
+
+    .glass-panel {
+      background: rgba(11, 16, 38, 0.72);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .glass-panel:hover { border-color: rgba(56, 189, 248, 0.34); }
+    .cosmic-text {
+      background: linear-gradient(90deg, #38bdf8, #818cf8, #a855f7);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.18), rgba(168, 85, 247, 0.08));
+      border: 1px solid rgba(56, 189, 248, 0.35); color: #f8fafc;
+    }
+    input[type="range"] { -webkit-appearance: none; background: rgba(255, 255, 255, 0.1); height: 6px; border-radius: 9999px; outline: none; }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+      background: #e2e8f0; border: 2px solid #38bdf8; cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    }
+    .leaflet-container { background: #050814 !important; font-family: 'Inter', sans-serif !important; }
+    .leaflet-popup-content-wrapper {
+      background: rgba(11, 16, 38, 0.95) !important; color: #f8fafc !important;
+      border: 1px solid rgba(56, 189, 248, 0.45) !important; border-radius: 12px !important;
+    }
+    .custom-marker-pulse {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #38bdf8; border: 2px solid #fff; animation: markerPulse 1.8s infinite;
+    }
+    @keyframes markerPulse {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7); }
+      70% { box-shadow: 0 0 0 14px rgba(56, 189, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex">
+
+  <div class="nebula-bg"></div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="w-64 shrink-0 glass-panel border-y-0 border-l-0 flex flex-col justify-between sticky top-0 h-screen z-40 hidden lg:flex">
+    <div class="p-5 overflow-y-auto">
+      <div class="flex flex-col items-center text-center mb-6 pb-5 border-b border-white/10">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-400/20 to-purple-500/20 border border-sky-400/30 flex items-center justify-center shadow-[0_0_25px_rgba(56,189,248,0.2)] mb-3">
+          <svg class="w-10 h-10" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="32" r="14" fill="url(#planetGrad)"/>
+            <ellipse cx="32" cy="32" rx="26" ry="9" transform="rotate(-24 32 32)" stroke="url(#ringGrad)" stroke-width="3.5" fill="none"/>
+            <circle cx="50" cy="16" r="2.2" fill="#38bdf8"/>
+            <circle cx="15" cy="48" r="1.5" fill="#a855f7"/>
+            <defs>
+              <linearGradient id="planetGrad" x1="18" y1="18" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#38bdf8"/><stop offset="1" stop-color="#a855f7"/>
+              </linearGradient>
+              <linearGradient id="ringGrad" x1="6" y1="32" x2="58" y2="32" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#38bdf8"/><stop offset="0.5" stop-color="#e0e7ff"/><stop offset="1" stop-color="#a855f7"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <h1 class="font-display font-bold text-2xl tracking-wider cosmic-text leading-none">ASTROAPI</h1>
+        <p class="text-[11px] text-slate-400 mt-1">Cosmic &amp; Earth Intelligence Hub</p>
+        <span class="mt-1.5 text-[10px] font-semibold tracking-widest uppercase text-sky-300/90">ADMIN PORTAL</span>
+      </div>
+
+      <div class="flex items-center gap-3 p-2.5 rounded-xl bg-white/5 border border-white/10 mb-5">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-sky-400 to-purple-500 flex items-center justify-center font-display font-bold text-sm text-white shrink-0">A</div>
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-white truncate">Admin</p>
+          <p class="text-[10px] text-slate-400 truncate">Administrator • Chief Astronomer</p>
+        </div>
+      </div>
+
+      <nav class="space-y-1 text-sm font-medium text-slate-300" id="sidebar-nav">
+        <a href="#overview" class="nav-item active flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent hover:bg-white/5 transition">Dashboard Overview</a>
+        <a href="#apod-control" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent hover:bg-white/5 transition">Astronomy Hub (NASA APOD)</a>
+        <a href="#solar-control" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent hover:bg-white/5 transition">Solar System Telemetry</a>
+        <a href="#weather-load" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent hover:bg-white/5 transition">Global Weather Nodes</a>
+        <a href="#map-admin" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent hover:bg-white/5 transition">World Map &amp; Geolocation</a>
+        <a href="#activity-log" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent hover:bg-white/5 transition">Recent Activity Log</a>
+      </nav>
+    </div>
+
+    <div class="p-4 border-t border-white/10 space-y-2">
+      <button onclick="openConfigModal()" class="w-full py-2 px-3 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/30 text-xs font-semibold text-purple-300 transition cursor-pointer">
+        ⚙ Supabase Settings
+      </button>
+      <a href="index.html" class="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-sky-500/20 border border-white/10 hover:border-sky-400/40 text-xs font-semibold text-sky-300 flex items-center justify-center gap-2 transition">
+        ← Back to Public Site
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Header -->
+    <header class="glass-panel border-x-0 border-t-0 sticky top-0 z-30 px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 flex-1 max-w-md">
+        <button id="mobile-menu-btn" class="lg:hidden p-2 rounded-lg bg-white/5 border border-white/10 text-slate-300">☰</button>
+        <div class="relative w-full">
+          <input type="text" placeholder="Search telemetry, nodes, logs..." class="w-full px-4 py-2 rounded-xl bg-space-950/70 border border-white/10 focus:border-sky-400/50 text-xs text-white placeholder-slate-400 outline-none transition" />
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 sm:gap-3 text-xs">
+        <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10">
+          <span class="text-slate-400">Live UTC:</span>
+          <span id="utc-clock" class="font-mono text-sky-300 font-semibold">00:00:00</span>
+        </div>
+        <div id="db-status-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-300 cursor-pointer" onclick="openConfigModal()">
+          <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="db-status-text" class="font-semibold">DB: DEMO MODE</span>
+        </div>
+        <button onclick="loadAllData()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-purple-500 hover:from-sky-400 hover:to-purple-400 text-white font-semibold transition cursor-pointer">
+          Sync Now
+        </button>
+      </div>
+    </header>
+
+    <main class="p-4 sm:p-6 space-y-6 max-w-[1600px] w-full mx-auto">
+
+      <!-- KPI Cards -->
+      <section id="overview" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="glass-panel rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Total API Calls</p>
+          <p id="kpi-requests" class="font-display text-2xl font-bold text-white mt-2">50,920</p>
+          <p class="text-xs text-emerald-400 mt-1 font-medium">Sum of Weather Nodes</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-4 border-emerald-400/30">
+          <p class="text-xs text-slate-400">Active Global Users</p>
+          <p class="font-display text-2xl font-bold text-white mt-2">18,420 <span class="text-xs font-normal text-emerald-300">Live</span></p>
+          <p class="text-xs text-slate-400 mt-1">Peak: 21,904 concurrent</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-4">
+          <p class="text-xs text-slate-400">NASA APOD Status</p>
+          <p id="kpi-apod-status" class="font-display text-2xl font-bold text-white mt-2">Published</p>
+          <p class="text-xs text-sky-400 mt-1 font-mono">Synced via Supabase</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Weather Nodes</p>
+          <p id="kpi-nodes-count" class="font-display text-2xl font-bold text-white mt-2">5</p>
+          <p class="text-xs text-purple-300 mt-1">Connected in DB</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Orbital Multiplier</p>
+          <p id="kpi-orbital" class="font-display text-2xl font-bold text-sky-300 mt-2">1.0x</p>
+          <p class="text-xs text-slate-400 mt-1">Texture Cache: <span id="kpi-cache">80%</span></p>
+        </div>
+      </section>
+
+      <!-- Middle Row -->
+      <section class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+
+        <!-- NASA APOD Control (Connected to Supabase) -->
+        <div id="apod-control" class="glass-panel rounded-2xl p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-base font-bold text-white">🛰️ NASA APOD Control</h2>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30">apod_settings</span>
+          </div>
+
+          <div class="flex gap-3.5 items-start">
+            <img id="apod-preview" src="https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e001427/GSFC_20171208_Archive_e001427~orig.jpg" alt="APOD" class="w-20 h-20 rounded-xl object-cover border border-white/10 shrink-0" />
+            <div class="flex-1 min-w-0 space-y-2">
+              <div>
+                <label class="text-[10px] uppercase tracking-wider text-slate-400">Title</label>
+                <input id="apod-title" type="text" value="Pillars of Creation (APOD-2026)" class="w-full mt-0.5 px-2.5 py-1.5 rounded-lg bg-space-950/80 border border-white/10 text-xs text-white focus:border-sky-400 outline-none" />
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-slate-300">Published</span>
+                <input id="apod-published" type="checkbox" checked class="w-4 h-4 accent-emerald-500 cursor-pointer" />
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div>
+              <label class="text-[10px] uppercase tracking-wider text-slate-400">Description</label>
+              <textarea id="apod-desc" rows="2" class="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-space-950/80 border border-white/10 text-xs text-slate-200 outline-none resize-none">Deep cosmic nebula archive.</textarea>
+            </div>
+            <div>
+              <label class="text-[10px] uppercase tracking-wider text-slate-400">Metadata Tag</label>
+              <input id="apod-tag" type="text" value="JWST / Deep Space" class="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-space-950/80 border border-white/10 text-xs text-slate-200 outline-none" />
+            </div>
+          </div>
+
+          <button onclick="saveApodSettings()" class="w-full py-2 rounded-xl bg-gradient-to-r from-sky-500 to-purple-500 hover:from-sky-400 hover:to-purple-400 text-xs font-semibold text-white transition cursor-pointer">
+            Save APOD to Supabase
+          </button>
+        </div>
+
+        <!-- Solar System Telemetry Admin (Connected to Supabase) -->
+        <div id="solar-control" class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-base font-bold text-white">🪐 Solar System Telemetry</h2>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/30">solar_settings</span>
+          </div>
+
+          <div class="p-4 rounded-xl bg-space-950/70 border border-white/10 flex items-center justify-around">
+            <div class="w-5 h-5 rounded-full bg-gradient-to-br from-amber-200 to-amber-600 shadow-[0_0_12px_#f59e0b]"></div>
+            <div class="w-4 h-4 rounded-full bg-gradient-to-br from-gray-300 to-gray-700"></div>
+            <div class="w-5 h-5 rounded-full bg-gradient-to-br from-orange-300 to-red-700"></div>
+            <div class="w-6 h-6 rounded-full bg-gradient-to-br from-sky-400 to-emerald-600 ring-2 ring-sky-400/40"></div>
+            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-amber-200 via-amber-600 to-stone-800"></div>
+            <div class="relative flex items-center justify-center">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-br from-yellow-200 to-amber-700"></div>
+              <div class="absolute w-14 h-3 border-2 border-amber-200/60 rounded-full -rotate-12"></div>
+            </div>
+            <div class="w-6 h-6 rounded-full bg-gradient-to-br from-cyan-200 to-blue-600"></div>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-slate-300">Orbital Physics Multiplier</span>
+                <span id="orbital-val" class="font-mono text-sky-300">1.0x</span>
+              </div>
+              <input id="orbital-slider" type="range" min="1" max="50" value="10" class="w-full" oninput="document.getElementById('orbital-val').textContent = (this.value/10).toFixed(1)+'x'" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-slate-300">Texture Cache Allocation</span>
+                <span id="cache-val" class="font-mono text-purple-300">80%</span>
+              </div>
+              <input id="cache-slider" type="range" min="10" max="100" value="80" class="w-full" oninput="document.getElementById('cache-val').textContent = this.value+'%'" />
+            </div>
+
+            <button onclick="saveSolarSettings()" class="w-full py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-semibold text-sky-300 transition cursor-pointer">
+              Save Telemetry Settings
+            </button>
+          </div>
+        </div>
+
+        <!-- Global Weather Nodes (Connected to Supabase) -->
+        <div id="weather-load" class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-base font-bold text-white">🌤️ Global Weather Nodes</h2>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">weather_nodes</span>
+          </div>
+
+          <div id="nodes-bars" class="space-y-2.5 text-xs max-h-44 overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div class="pt-3 border-t border-white/10 space-y-2">
+            <p class="text-[11px] font-semibold text-slate-300">Add New Node</p>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="node-city" type="text" placeholder="City (e.g. Kandy)" class="px-2.5 py-1.5 rounded-lg bg-space-950/80 border border-white/10 text-xs text-white outline-none" />
+              <input id="node-country" type="text" placeholder="Country" class="px-2.5 py-1.5 rounded-lg bg-space-950/80 border border-white/10 text-xs text-white outline-none" />
+              <input id="node-lat" type="number" step="any" placeholder="Lat (e.g. 7.29)" class="px-2.5 py-1.5 rounded-lg bg-space-950/80 border border-white/10 text-xs text-white outline-none" />
+              <input id="node-lng" type="number" step="any" placeholder="Lng (e.g. 80.63)" class="px-2.5 py-1.5 rounded-lg bg-space-950/80 border border-white/10 text-xs text-white outline-none" />
+            </div>
+            <button onclick="addWeatherNode()" class="w-full py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-300 transition cursor-pointer">
+              + Add Node to DB &amp; Map
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Row: Map + Activity Log -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div id="map-admin" class="glass-panel rounded-2xl p-5 lg:col-span-8">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display text-base font-bold text-white">🌐 Global Spatial Explorer Admin</h2>
+            <span class="text-[11px] font-mono text-sky-300 bg-sky-500/10 px-2.5 py-1 rounded-lg border border-sky-400/20">Synced with weather_nodes</span>
+          </div>
+          <div id="admin-map" class="w-full h-72 rounded-xl overflow-hidden border border-sky-400/20 z-10"></div>
+        </div>
+
+        <div id="activity-log" class="glass-panel rounded-2xl p-5 lg:col-span-4 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display text-base font-bold text-white">Recent Activity Log</h2>
+            <span class="text-[10px] text-slate-400">activity_logs</span>
+          </div>
+          <div class="overflow-y-auto max-h-72 flex-1">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="text-slate-400 border-b border-white/10">
+                  <th class="pb-2 font-medium">Action</th>
+                  <th class="pb-2 font-medium text-right">Time</th>
+                </tr>
+              </thead>
+              <tbody id="activity-tbody" class="divide-y divide-white/5 text-slate-200">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Supabase Config Modal -->
+  <div id="config-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="glass-panel rounded-2xl p-6 w-full max-w-md space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-lg font-bold text-white">Connect Supabase Project</h3>
+        <button onclick="closeConfigModal()" class="text-slate-400 hover:text-white cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-slate-300">
+        Paste your Supabase <strong>Project URL</strong> and <strong>Anon Public Key</strong> from Project Settings → API. They will be saved in your browser's localStorage.
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label class="text-[10px] uppercase tracking-wider text-slate-400">Supabase Project URL</label>
+          <input id="cfg-url" type="text" placeholder="https://xyzcompany.supabase.co" class="w-full mt-1 px-3 py-2 rounded-xl bg-space-950/90 border border-white/15 text-xs text-white focus:border-sky-400 outline-none" />
+        </div>
+        <div>
+          <label class="text-[10px] uppercase tracking-wider text-slate-400">Supabase Anon Public Key</label>
+          <input id="cfg-key" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full mt-1 px-3 py-2 rounded-xl bg-space-950/90 border border-white/15 text-xs text-white focus:border-sky-400 outline-none" />
+        </div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="saveSupabaseConfig()" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-purple-500 text-xs font-semibold text-white cursor-pointer">Connect &amp; Sync</button>
+        <button onclick="disconnectSupabase()" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-300 hover:text-rose-300 cursor-pointer">Use Demo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-space-900 border border-sky-400/50 text-sky-200 text-xs font-medium shadow-2xl opacity-0 pointer-events-none transition-all duration-300 translate-y-2"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // =====================================================
+    // 1. SUPABASE CONFIGURATION (EDIT OR USE SETTINGS MODAL)
+    // =====================================================
+    const DEFAULT_SUPABASE_URL = "https://mzwrgymryetsvszeeyah.supabase.co";
+    const DEFAULT_SUPABASE_KEY = "sb_publishable_5a23hWFPXPIOo6MZgAab9w_NxW1Kll_";
+
+    let supabaseClient = null;
+    let mapMarkers = [];
+
+    // Fallback Demo Data when Supabase is not yet connected
+    let demoNodes = [
+      { city: 'Colombo', country: 'Sri Lanka', latitude: 6.9271, longitude: 79.8612, requests_count: 33330 },
+      { city: 'London', country: 'United Kingdom', latitude: 51.5074, longitude: -0.1278, requests_count: 8720 },
+      { city: 'New York', country: 'USA', latitude: 40.7128, longitude: -74.0060, requests_count: 3580 },
+      { city: 'Tokyo', country: 'Japan', latitude: 35.6762, longitude: 139.6503, requests_count: 2860 },
+      { city: 'Sydney', country: 'Australia', latitude: -33.8688, longitude: 151.2093, requests_count: 2430 }
+    ];
+    let demoLogs = [
+      { action: 'Demo Mode active — Connect Supabase to persist', created_at: new Date().toISOString() },
+      { action: 'Colombo Primary Node loaded', created_at: new Date(Date.now() - 1200000).toISOString() }
+    ];
+
+    function initSupabase() {
+      const url = localStorage.getItem('astro_sb_url') || DEFAULT_SUPABASE_URL;
+      const key = localStorage.getItem('astro_sb_key') || DEFAULT_SUPABASE_KEY;
+      document.getElementById('cfg-url').value = url;
+      document.getElementById('cfg-key').value = key;
+
+      if (url && key && window.supabase) {
+        supabaseClient = window.supabase.createClient(url, key);
+        updateDbBadge(true);
+      } else {
+        supabaseClient = null;
+        updateDbBadge(false);
+      }
+    }
+
+    function updateDbBadge(connected) {
+      const badge = document.getElementById('db-status-badge');
+      const dot = document.getElementById('db-status-dot');
+      const text = document.getElementById('db-status-text');
+      if (connected) {
+        badge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        text.textContent = 'DB: SUPABASE LIVE';
+      } else {
+        badge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-300 cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        text.textContent = 'DB: DEMO MODE';
+      }
+    }
+
+    function openConfigModal() { document.getElementById('config-modal').classList.remove('hidden'); }
+    function closeConfigModal() { document.getElementById('config-modal').classList.add('hidden'); }
+
+    function saveSupabaseConfig() {
+      const url = document.getElementById('cfg-url').value.trim();
+      const key = document.getElementById('cfg-key').value.trim();
+      if (!url || !key) return showToast('Please enter both URL and Anon Key', true);
+      localStorage.setItem('astro_sb_url', url);
+      localStorage.setItem('astro_sb_key', key);
+      initSupabase();
+      closeConfigModal();
+      loadAllData();
+      showToast('Connected to Supabase!');
+    }
+
+    function disconnectSupabase() {
+      localStorage.removeItem('astro_sb_url');
+      localStorage.removeItem('astro_sb_key');
+      initSupabase();
+      closeConfigModal();
+      loadAllData();
+      showToast('Switched to Demo Mode');
+    }
+
+    // =====================================================
+    // 2. UI HELPERS (CLOCK, TOAST, MAP)
+    // =====================================================
+    function updateUTC() {
+      document.getElementById('utc-clock').textContent = new Date().toISOString().slice(11, 19) + ' UTC';
+    }
+    setInterval(updateUTC, 1000);
+    updateUTC();
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      toast.textContent = (isError ? '✕ ' : '✓ ') + msg;
+      toast.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-space-900 border ${isError ? 'border-rose-400/60 text-rose-200' : 'border-sky-400/50 text-sky-200'} text-xs font-medium shadow-2xl transition-all duration-300`;
+      setTimeout(() => { toast.classList.add('opacity-0', 'translate-y-2'); }, 2800);
+    }
+
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+      const sb = document.getElementById('sidebar');
+      sb.classList.toggle('hidden'); sb.classList.toggle('fixed');
+    });
+
+    const map = L.map('admin-map', { center: [18, 20], zoom: 2, minZoom: 2 });
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19
+    }).addTo(map);
+    const pulseIcon = L.divIcon({ className: '', html: '<div class="custom-marker-pulse"></div>', iconSize: [14, 14], iconAnchor: [7, 7] });
+
+    // =====================================================
+    // 3. SUPABASE CRUD OPERATIONS
+    // =====================================================
+    async function logActivity(action) {
+      if (!supabaseClient) {
+        demoLogs.unshift({ action, created_at: new Date().toISOString() });
+        renderLogs(demoLogs);
+        return;
+      }
+      await supabaseClient.from('activity_logs').insert([{ action, actor: 'Admin' }]);
+      loadLogs();
+    }
+
+    async function loadAllData() {
+      if (!supabaseClient) {
+        renderNodes(demoNodes);
+        renderLogs(demoLogs);
+        return;
+      }
+      await Promise.all([loadApod(), loadSolar(), loadNodes(), loadLogs()]);
+      showToast('Synced with Supabase');
+    }
+
+    async function loadApod() {
+      const { data, error } = await supabaseClient.from('apod_settings').select('*').eq('id', 1).single();
+      if (error || !data) return;
+      document.getElementById('apod-title').value = data.title || '';
+      document.getElementById('apod-desc').value = data.description || '';
+      document.getElementById('apod-tag').value = data.metadata_tag || '';
+      document.getElementById('apod-published').checked = !!data.is_published;
+      document.getElementById('kpi-apod-status').textContent = data.is_published ? 'Published' : 'Draft';
+      if (data.image_url) document.getElementById('apod-preview').src = data.image_url;
+    }
+
+    async function saveApodSettings() {
+      const payload = {
+        id: 1,
+        title: document.getElementById('apod-title').value.trim(),
+        description: document.getElementById('apod-desc').value.trim(),
+        metadata_tag: document.getElementById('apod-tag').value.trim(),
+        is_published: document.getElementById('apod-published').checked,
+        updated_at: new Date().toISOString()
+      };
+      document.getElementById('kpi-apod-status').textContent = payload.is_published ? 'Published' : 'Draft';
+      if (!supabaseClient) {
+        logActivity('Updated APOD settings (Demo)');
+        return showToast('Saved locally (Demo Mode)');
+      }
+      const { error } = await supabaseClient.from('apod_settings').upsert(payload);
+      if (error) return showToast(error.message, true);
+      await logActivity(`APOD updated: ${payload.title}`);
+      showToast('APOD settings saved to Supabase!');
+    }
+
+    async function loadSolar() {
+      const { data, error } = await supabaseClient.from('solar_settings').select('*').eq('id', 1).single();
+      if (error || !data) return;
+      const mult = Number(data.orbital_multiplier) || 1.0;
+      const cache = Number(data.texture_cache) || 80;
+      document.getElementById('orbital-slider').value = Math.round(mult * 10);
+      document.getElementById('orbital-val').textContent = mult.toFixed(1) + 'x';
+      document.getElementById('kpi-orbital').textContent = mult.toFixed(1) + 'x';
+      document.getElementById('cache-slider').value = cache;
+      document.getElementById('cache-val').textContent = cache + '%';
+      document.getElementById('kpi-cache').textContent = cache + '%';
+    }
+
+    async function saveSolarSettings() {
+      const mult = Number(document.getElementById('orbital-slider').value) / 10;
+      const cache = Number(document.getElementById('cache-slider').value);
+      document.getElementById('kpi-orbital').textContent = mult.toFixed(1) + 'x';
+      document.getElementById('kpi-cache').textContent = cache + '%';
+      if (!supabaseClient) {
+        logActivity(`Solar telemetry updated (${mult.toFixed(1)}x, ${cache}%)`);
+        return showToast('Saved locally (Demo Mode)');
+      }
+      const { error } = await supabaseClient.from('solar_settings').upsert({
+        id: 1, orbital_multiplier: mult, texture_cache: cache, updated_at: new Date().toISOString()
+      });
+      if (error) return showToast(error.message, true);
+      await logActivity(`Solar settings saved (${mult.toFixed(1)}x, ${cache}%)`);
+      showToast('Solar telemetry saved to Supabase!');
+    }
+
+    async function loadNodes() {
+      const { data, error } = await supabaseClient.from('weather_nodes').select('*').order('requests_count', { ascending: false });
+      if (error || !data) return;
+      renderNodes(data);
+    }
+
+    function renderNodes(nodes) {
+      const totalReq = nodes.reduce((sum, n) => sum + (Number(n.requests_count) || 0), 0);
+      const maxReq = Math.max(...nodes.map(n => Number(n.requests_count) || 1), 1);
+      document.getElementById('kpi-nodes-count').textContent = nodes.length;
+      document.getElementById('kpi-requests').textContent = totalReq.toLocaleString();
+
+      document.getElementById('nodes-bars').innerHTML = nodes.map(n => {
+        const pct = Math.max(8, Math.round(((Number(n.requests_count) || 0) / maxReq) * 100));
+        return `
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-200">${n.city}${n.country ? ', <span class="text-slate-400">' + n.country + '</span>' : ''}</span>
+              <span class="font-mono text-sky-300">${Number(n.requests_count || 0).toLocaleString()}</span>
+            </div>
+            <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-sky-400 to-purple-400 rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+
+      mapMarkers.forEach(m => map.removeLayer(m));
+      mapMarkers = nodes.map(n =>
+        L.marker([n.latitude, n.longitude], { icon: pulseIcon })
+          .addTo(map)
+          .bindPopup(`<strong style="color:#38bdf8;">${n.city}</strong><br/>Status: ${n.status || 'Active'}<br/>Requests: ${Number(n.requests_count || 0).toLocaleString()}`)
+      );
+    }
+
+    async function addWeatherNode() {
+      const city = document.getElementById('node-city').value.trim();
+      const country = document.getElementById('node-country').value.trim();
+      const latitude = parseFloat(document.getElementById('node-lat').value);
+      const longitude = parseFloat(document.getElementById('node-lng').value);
+      if (!city || isNaN(latitude) || isNaN(longitude)) {
+        return showToast('Enter City, Latitude and Longitude', true);
+      }
+      const newNode = { city, country, latitude, longitude, requests_count: 100, status: 'Active' };
+      if (!supabaseClient) {
+        demoNodes.push(newNode);
+        renderNodes(demoNodes);
+        logActivity(`Added weather node: ${city} (Demo)`);
+      } else {
+        const { error } = await supabaseClient.from('weather_nodes').insert([newNode]);
+        if (error) return showToast(error.message, true);
+        await logActivity(`Added weather node: ${city}`);
+        loadNodes();
+      }
+      document.getElementById('node-city').value = '';
+      document.getElementById('node-country').value = '';
+      document.getElementById('node-lat').value = '';
+      document.getElementById('node-lng').value = '';
+      showToast(`Node "${city}" added!`);
+    }
+
+    async function loadLogs() {
+      const { data, error } = await supabaseClient.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(20);
+      if (error || !data) return;
+      renderLogs(data);
+    }
+
+    function renderLogs(logs) {
+      document.getElementById('activity-tbody').innerHTML = logs.map(l => {
+        const time = l.created_at ? new Date(l.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        return `
+          <tr class="hover:bg-white/5">
+            <td class="py-2.5 pr-2">${l.action}</td>
+            <td class="py-2.5 text-right text-slate-400 font-mono whitespace-nowrap">${time}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    // Boot
+    initSupabase();
+    loadAllData();
+  </script>
+</body>
+</html>
+```[cite: 6]
